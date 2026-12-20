@@ -41,7 +41,8 @@ DEFAULTS: Dict[str, Dict[str, str]] = {
 def landing(tmp_path: Path, spark: SparkSession) -> Path:
     for table in spark.catalog.listTables("default"):
         if not table.isTemporary:
-            spark.sql(f"DROP TABLE IF EXISTS spark_catalog.default.{table.name}")
+            kind = "VIEW" if table.tableType == "VIEW" else "TABLE"
+            spark.sql(f"DROP {kind} IF EXISTS spark_catalog.default.{table.name}")
     return tmp_path
 
 
