@@ -1,0 +1,31 @@
+# Databricks Asset Bundle: the job as code.
+# Deploy with: databricks bundle deploy -t dev   (requires the Databricks CLI and OAuth login)
+bundle:
+  name: insurance-lakehouse
+
+include:
+  - resources/*.yml
+
+variables:
+  catalogo:
+    description: Unity Catalog catalog
+    default: workspace
+  esquema:
+    description: Schema for every table and view
+    default: default
+  alert_email:
+    description: Who receives failure alerts
+    default: data-platform-alerts@example.com
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://dbc-c195c5f7-49ca.cloud.databricks.com
+  # Corporate setup: one workspace or catalog per environment, deployed by CI after approval
+  # qa:
+  #   variables: {catalogo: qa}
+  # prod:
+  #   mode: production
+  #   variables: {catalogo: prod}
