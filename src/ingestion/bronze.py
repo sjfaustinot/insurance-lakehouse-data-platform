@@ -7,6 +7,7 @@ from pyspark.sql import functions as F
 from src.common.config import PipelineConfig
 from src.common.delta_io import replace_slice
 from src.common.logging_utils import get_logger
+from src.quality.engine import write_schema_drift
 from src.quality.contracts import CONTRACTS, ContractError, SchemaDrift, check_header
 
 
@@ -73,6 +74,7 @@ def ingest_dataset(spark: SparkSession, dataset: str, config: PipelineConfig) ->
     df = add_metadata(read_source(spark, config.source_path(dataset)), config)
     # Replace only this cutoff date, so a rerun never duplicates rows
     replace_slice(df, table, f"_fecha_corte = '{config.fecha_corte.isoformat()}'")
+    write_schema_drift(spark, dataset, drift, config)
     rows = spark.table(table).where(F.col("_fecha_corte") == F.lit(config.fecha_corte)).count()
     logger.info("%s loaded: %s rows into %s", dataset, rows, table)
     return IngestionResult(dataset, table, rows, drift)

@@ -6,6 +6,7 @@ from pyspark.sql import functions as F
 
 from src.common.config import PipelineConfig
 from src.common.delta_io import replace_slice
+from src.quality.contracts import SchemaDrift
 from src.quality.rules import ADVERTENCIA, BLOQUEO, INFORMATIVA, Rule
 
 PIPELINE = "insurance_lakehouse"
@@ -13,7 +14,8 @@ TOTAL_RULE = "TOTAL_CUARENTENA"
 RESULT_SCHEMA = (
     "run_id string, fecha_corte date, tipo string, dataset string, regla string, "
     "dimension string, severidad string, evaluados long, incumplimientos long, "
-    "porcentaje double, umbral_pct double, estado string"
+    "porcentaje double, umbral_pct double, estado string, "
+    "valor_esperado decimal(38,2), valor_obtenido decimal(38,2), detalle string"
 )
 
 
@@ -92,6 +94,7 @@ def write_results(
                 config.run_id, config.fecha_corte, "CALIDAD", dataset, rule.rule_id,
                 rule.dimension, rule.severity, received, broken, pct, threshold,
                 "CUMPLE" if pct <= threshold else "NO_CUMPLE",
+                None, None, None,
             )
         )
     results = spark.createDataFrame(rows, RESULT_SCHEMA).withColumn(
@@ -103,6 +106,37 @@ def write_results(
         f"run_id = '{config.run_id}' AND dataset = '{dataset}' AND tipo = 'CALIDAD' "
         f"AND fecha_corte = '{config.fecha_corte.isoformat()}'",
     )
+
+
+def write_rows(
+    spark: SparkSession, rows: List[Tuple], kind: str, datasets: Sequence[str], config: PipelineConfig
+) -> None:
+    """Replace this run's rows of one kind (quality, schema or reconciliation)."""
+    names = ", ".join(f"'{d}'" for d in datasets)
+    replace_slice(
+        spark.createDataFrame(rows, RESULT_SCHEMA).withColumn("ts_registro", F.current_timestamp()),
+        config.table("gold_calidad_pipeline"),
+        f"run_id = '{config.run_id}' AND tipo = '{kind}' AND dataset IN ({names}) "
+        f"AND fecha_corte = '{config.fecha_corte.isoformat()}'",
+    )
+
+
+def write_schema_drift(
+    spark: SparkSession, dataset: str, drift: SchemaDrift, config: PipelineConfig
+) -> None:
+    """Record schema evolution of a source so it is visible in the quality report."""
+    rows = [
+        (
+            config.run_id, config.fecha_corte, "ESQUEMA", dataset, rule, "VALIDEZ", ADVERTENCIA,
+            None, len(columns), None, None, "CUMPLE" if not columns else "NO_CUMPLE",
+            None, None, ", ".join(columns) or None,
+        )
+        for rule, columns in (
+            ("COLUMNAS_NUEVAS", drift.new_columns),
+            ("COLUMNAS_FALTANTES", drift.missing_optional),
+        )
+    ]
+    write_rows(spark, rows, "ESQUEMA", [dataset], config)
 
 
 def check_gate(spark: SparkSession, config: PipelineConfig) -> None:
