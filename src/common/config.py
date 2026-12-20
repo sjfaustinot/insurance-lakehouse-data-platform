@@ -26,6 +26,7 @@ class PipelineConfig:
     esquema: str
     ruta_landing: str
     run_id: str
+    umbral_cuarentena_pct: float = 5.0
 
     @classmethod
     def from_params(
@@ -36,6 +37,7 @@ class PipelineConfig:
         esquema: str = "default",
         ruta_landing: str = "",
         run_id: str = "",
+        umbral_cuarentena_pct: str = "5",
         today: Optional[date] = None,
     ) -> "PipelineConfig":
         """Validate raw text parameters. An empty date means previous month end."""
@@ -44,6 +46,12 @@ class PipelineConfig:
         for name in (catalogo, esquema):
             if not _IDENTIFIER.match(name):
                 raise ValueError(f"Invalid catalog or schema name: '{name}'")
+        try:
+            threshold = float(umbral_cuarentena_pct)
+        except ValueError as exc:
+            raise ValueError(f"Invalid umbral_cuarentena_pct: '{umbral_cuarentena_pct}'") from exc
+        if not 0 <= threshold <= 100:
+            raise ValueError(f"umbral_cuarentena_pct must be between 0 and 100, got {threshold}")
         if fecha_corte:
             try:
                 cutoff = date.fromisoformat(fecha_corte)
@@ -58,6 +66,7 @@ class PipelineConfig:
             esquema=esquema,
             ruta_landing=(ruta_landing or f"/Volumes/{catalogo}/{esquema}/volume1/landing").rstrip("/"),
             run_id=run_id or f"manual-{uuid.uuid4().hex[:12]}",
+            umbral_cuarentena_pct=threshold,
         )
 
     def table(self, name: str) -> str:
