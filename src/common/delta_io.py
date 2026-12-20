@@ -14,3 +14,8 @@ def replace_slice(df: DataFrame, table: str, predicate: str) -> None:
         )
     else:
         writer.saveAsTable(table)
+
+
+def replace_table(df: DataFrame, table: str) -> None:
+    """Replace the whole table in one atomic commit; readers never see partial data."""
+    df.write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable(table)
