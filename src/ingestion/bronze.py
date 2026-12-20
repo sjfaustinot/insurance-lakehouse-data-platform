@@ -54,7 +54,8 @@ def validate_source(spark: SparkSession, dataset: str, config: PipelineConfig) -
         df = read_source(spark, path)
         is_empty = df.limit(1).count() == 0
     except Exception as exc:
-        raise ContractError(f"{dataset}: cannot read {path}") from exc
+        cause = (str(exc).strip().splitlines() or [type(exc).__name__])[0]
+        raise ContractError(f"{dataset}: cannot read {path}. Cause: {cause}") from exc
     if is_empty:
         raise ContractError(f"{dataset}: {path} has no rows")
     return check_header(CONTRACTS[dataset], df.columns)
