@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Raw data and test statement: never versioned
+*.csv
+*.parquet
+*.docx
+data/
+landing/
+
+# Secrets
+.env
+*.pem
+*.key
+.databrickscfg
+
+# Spark / Databricks temporary artifacts
+spark-warehouse/
+metastore_db/
+derby.log
+checkpoints/
+.databricks/
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
