@@ -193,6 +193,11 @@ def process_dataset(
     bronze = spark.table(config.table(f"bronze_{dataset}")).where(
         F.col("_fecha_corte") == F.lit(config.fecha_corte)
     )
+    if bronze.limit(1).count() == 0:
+        raise ValueError(
+            f"bronze_{dataset} has no rows for fecha_corte={config.fecha_corte}. "
+            "Run 01_bronze with the same fecha_corte first."
+        )
     typed = standardize(bronze, contract)
     # _hash_fila breaks ties between versions with the same timestamp
     latest = keep_latest(typed, ["_clave"], [version_column(contract), "_hash_fila"])

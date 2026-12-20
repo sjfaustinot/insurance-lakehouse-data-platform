@@ -163,3 +163,11 @@ def test_gate_stops_the_run_above_the_threshold(spark, landing) -> None:
     check_gate(spark, make_config(landing))
     with pytest.raises(QualityGateError, match="recaudos"):
         check_gate(spark, make_config(landing, umbral_cuarentena_pct="5"))
+
+
+def test_cutoff_without_bronze_data_fails_before_writing(spark, landing) -> None:
+    load(spark, make_config(landing))
+    with pytest.raises(ValueError, match="no rows for fecha_corte=2026-11-30"):
+        run_silver(spark, make_config(landing, fecha_corte="2026-11-30", run_id="run-2"))
+    results = spark.table("spark_catalog.default.gold_calidad_pipeline")
+    assert results.where("run_id = 'run-2'").count() == 0
