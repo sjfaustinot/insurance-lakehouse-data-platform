@@ -32,7 +32,8 @@ FROM workspace.default.gold_siniestralidad_mensual
 GROUP BY mes
 ORDER BY mes DESC;
 
--- 4a. Totals: payments without a policy, claims without a valid policy, records outside coverage
+-- 4a. Totals: payments without a policy, claims without a valid policy, and payments, claims or
+--     policy events outside coverage (events have no amount)
 SELECT tipo, dataset, COUNT(*) AS registros, SUM(valor) AS valor
 FROM workspace.default.vw_discrepancias
 GROUP BY tipo, dataset

@@ -1,6 +1,7 @@
 -- Unity Catalog governance for workspace.default.
 -- Run once in the SQL editor after the first successful job run. Re-running it is safe.
--- Replace <evaluador_1> and <evaluador_2> with the reviewers' e-mails before running section 5.
+-- It asks for one parameter: correo, one reviewer's e-mail (section 5).
+-- Invite them to the workspace first.
 
 -- 1. Documentation: what each object is and who owns it ---------------------------------
 COMMENT ON TABLE workspace.default.bronze_clientes IS 'Bronze: copia fiel del CSV de clientes, como texto, con metadatos de ingesta. Contiene datos personales.';
@@ -49,6 +50,14 @@ RETURN CASE
   ELSE concat(repeat('*', greatest(length(valor) - visibles, 0)), right(valor, visibles))
 END;
 
+CREATE OR REPLACE FUNCTION workspace.default.fn_enmascarar_correo(valor STRING)
+RETURNS STRING
+COMMENT 'Oculta el usuario del correo y deja el dominio, salvo para el grupo lectores_pii'
+RETURN CASE
+  WHEN is_account_group_member('lectores_pii') THEN valor
+  ELSE regexp_replace(valor, '^[^@]+', '****')
+END;
+
 CREATE OR REPLACE VIEW workspace.default.vw_clientes_enmascarado
 COMMENT 'Clientes para consumo analítico: datos personales enmascarados'
 AS SELECT
@@ -56,7 +65,7 @@ AS SELECT
   tipo_documento,
   workspace.default.fn_enmascarar(numero_documento, 3) AS numero_documento,
   year(fecha_nacimiento) AS anio_nacimiento,
-  workspace.default.fn_enmascarar(correo, 12) AS correo,
+  workspace.default.fn_enmascarar_correo(correo) AS correo,
   workspace.default.fn_enmascarar(telefono, 4) AS telefono,
   ciudad,
   segmento,
@@ -99,33 +108,43 @@ ALTER TABLE workspace.default.gold_siniestralidad_mensual SET TBLPROPERTIES (
 --     and must be able to check the volume.
 --   * The recaudos tables and vw_cuarentena show referencia_bancaria, tagged as confidential.
 -- In production the landing files go to a restricted volume and that column gets a column mask.
--- Repeat this block for <evaluador_2>.
-GRANT USE CATALOG ON CATALOG workspace TO `<evaluador_1>`;
-GRANT USE SCHEMA ON SCHEMA workspace.default TO `<evaluador_1>`;
-GRANT READ VOLUME ON VOLUME workspace.default.volume1 TO `<evaluador_1>`;
-GRANT EXECUTE ON FUNCTION workspace.default.fn_enmascarar TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.bronze_polizas TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.bronze_recaudos TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.bronze_siniestros TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.bronze_movimientos TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.silver_polizas TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.silver_recaudos TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.silver_siniestros TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.silver_movimientos TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.gold_poliza_360 TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.gold_siniestralidad_mensual TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.gold_calidad_pipeline TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.ctl_ejecuciones TO `<evaluador_1>`;
-GRANT SELECT ON VIEW workspace.default.vw_clientes_enmascarado TO `<evaluador_1>`;
-GRANT SELECT ON VIEW workspace.default.vw_cuarentena TO `<evaluador_1>`;
-GRANT SELECT ON VIEW workspace.default.vw_prima_mensual TO `<evaluador_1>`;
-GRANT SELECT ON VIEW workspace.default.vw_discrepancias TO `<evaluador_1>`;
-GRANT SELECT ON VIEW workspace.default.vw_ultima_ejecucion_exitosa TO `<evaluador_1>`;
+-- Write one e-mail in the correo parameter and run this section once per reviewer. Never commit it.
+-- GRANT does not take a parameter as the user, so each statement is built as text.
+DECLARE OR REPLACE VARIABLE evaluador STRING;
+SET VAR evaluador = (
+  SELECT CASE
+    WHEN texto RLIKE '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$' THEN concat('`', texto, '`')
+    ELSE raise_error('Escriba un solo correo valido en el parametro correo')
+  END
+  FROM (SELECT trim(:correo) AS texto)
+);
+EXECUTE IMMEDIATE 'GRANT USE CATALOG ON CATALOG workspace TO ' || evaluador;
+EXECUTE IMMEDIATE 'GRANT USE SCHEMA ON SCHEMA workspace.default TO ' || evaluador;
+EXECUTE IMMEDIATE 'GRANT READ VOLUME ON VOLUME workspace.default.volume1 TO ' || evaluador;
+EXECUTE IMMEDIATE 'GRANT EXECUTE ON FUNCTION workspace.default.fn_enmascarar TO ' || evaluador;
+EXECUTE IMMEDIATE 'GRANT EXECUTE ON FUNCTION workspace.default.fn_enmascarar_correo TO ' || evaluador;
+EXECUTE IMMEDIATE 'GRANT SELECT ON TABLE workspace.default.bronze_polizas TO ' || evaluador;
+EXECUTE IMMEDIATE 'GRANT SELECT ON TABLE workspace.default.bronze_recaudos TO ' || evaluador;
+EXECUTE IMMEDIATE 'GRANT SELECT ON TABLE workspace.default.bronze_siniestros TO ' || evaluador;
+EXECUTE IMMEDIATE 'GRANT SELECT ON TABLE workspace.default.bronze_movimientos TO ' || evaluador;
+EXECUTE IMMEDIATE 'GRANT SELECT ON TABLE workspace.default.silver_polizas TO ' || evaluador;
+EXECUTE IMMEDIATE 'GRANT SELECT ON TABLE workspace.default.silver_recaudos TO ' || evaluador;
+EXECUTE IMMEDIATE 'GRANT SELECT ON TABLE workspace.default.silver_siniestros TO ' || evaluador;
+EXECUTE IMMEDIATE 'GRANT SELECT ON TABLE workspace.default.silver_movimientos TO ' || evaluador;
+EXECUTE IMMEDIATE 'GRANT SELECT ON TABLE workspace.default.gold_poliza_360 TO ' || evaluador;
+EXECUTE IMMEDIATE 'GRANT SELECT ON TABLE workspace.default.gold_siniestralidad_mensual TO ' || evaluador;
+EXECUTE IMMEDIATE 'GRANT SELECT ON TABLE workspace.default.gold_calidad_pipeline TO ' || evaluador;
+EXECUTE IMMEDIATE 'GRANT SELECT ON TABLE workspace.default.ctl_ejecuciones TO ' || evaluador;
+EXECUTE IMMEDIATE 'GRANT SELECT ON VIEW workspace.default.vw_clientes_enmascarado TO ' || evaluador;
+EXECUTE IMMEDIATE 'GRANT SELECT ON VIEW workspace.default.vw_cuarentena TO ' || evaluador;
+EXECUTE IMMEDIATE 'GRANT SELECT ON VIEW workspace.default.vw_prima_mensual TO ' || evaluador;
+EXECUTE IMMEDIATE 'GRANT SELECT ON VIEW workspace.default.vw_discrepancias TO ' || evaluador;
+EXECUTE IMMEDIATE 'GRANT SELECT ON VIEW workspace.default.vw_ultima_ejecucion_exitosa TO ' || evaluador;
 -- Not granted on purpose: bronze_clientes, silver_clientes and silver_cuarentena (customers' personal data).
 -- Workspace objects are shared from the UI: job (Can View), Git folder (Can Read), SQL warehouse (Can Use).
 
 -- 6. Verification --------------------------------------------------------------------------
-SHOW GRANTS `<evaluador_1>` ON SCHEMA workspace.default;
+SHOW GRANTS ON SCHEMA workspace.default;
 SELECT table_name, comment FROM workspace.information_schema.tables
 WHERE table_schema = 'default' ORDER BY table_name;
 SELECT table_name, column_name, tag_name, tag_value FROM workspace.information_schema.column_tags

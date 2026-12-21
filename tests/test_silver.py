@@ -127,6 +127,27 @@ def test_valid_exceptions_continue_with_a_warning(spark, landing) -> None:
     assert "FUERA_DE_VIGENCIA" in claims["SIN3"]["_advertencias"]
 
 
+def test_policy_events_outside_coverage_get_a_warning(spark, landing) -> None:
+    load(
+        spark,
+        make_config(landing),
+        polizas=[{}, {"poliza_id": "POL2", "prima": "-5.00"}],
+        movimientos=[
+            {},  # on the start date: covered
+            {"evento_id": "EVT2", "fecha_evento": "2025-12-31"},
+            {"evento_id": "EVT3", "fecha_evento": "2027-01-01", "fecha_ingesta": "2027-01-02"},
+            {"evento_id": "EVT4", "entidad": "CLIENTE", "id_entidad": "CLI1",
+             "fecha_evento": "2025-12-31"},
+            {"evento_id": "EVT5", "id_entidad": "POL2", "fecha_evento": "2025-12-31"},
+        ],
+    )
+    events = {k: r["_advertencias"] for k, r in silver(spark, "movimientos").items()}
+    assert events == {  # other entities and quarantined policies have no coverage to compare
+        "EVT1": [], "EVT2": ["FUERA_DE_VIGENCIA"], "EVT3": ["FUERA_DE_VIGENCIA"],
+        "EVT4": [], "EVT5": [],
+    }
+
+
 def test_exact_and_business_duplicates(spark, landing) -> None:
     load(spark, make_config(landing), recaudos=[{}, {}, {"recaudo_id": "REC9"}])
     assert set(silver(spark, "recaudos")) == {"REC1"}

@@ -24,7 +24,7 @@ La solución:
 - conserva cada archivo tal como llegó (Bronze) y permite reprocesar cualquier fecha de corte;
 - tipa, valida y deduplica (Silver), separando errores (cuarentena) de excepciones válidas (advertencias);
 - publica tres productos de datos y cinco vistas de consumo (Gold y gobierno);
-- detiene la publicación si la calidad no cumple el umbral o si las capas no cuadran;
+- no construye Gold si la calidad no cumple el umbral o si Bronze y Silver no cuadran;
 - registra cada ejecución con estado, duración, volúmenes, rechazos y cumplimiento del SLA.
 
 Productos publicados en `workspace.default`:
@@ -46,7 +46,7 @@ src/transformations/ estandarización, deduplicación, Silver (MERGE), prima dev
 src/quality/         data contracts, reglas con severidad, motor de cuarentena, reconciliación
 notebooks/           una tarea del job por notebook; solo leen parámetros y llaman a src/
 resources/           job (Asset Bundle), SQL de gobierno, consultas de negocio y trazabilidad
-tests/               43 pruebas pytest (unitarias e integración sobre Spark + Delta local)
+tests/               46 pruebas pytest (unitarias e integración sobre Spark + Delta local)
 docs/                arquitectura, modelo de datos y calidad, operación
 .github/workflows/   CI: ejecuta las pruebas en cada push a feature/** y en PR hacia dll
 ```
@@ -69,11 +69,12 @@ reutilizable y probable fuera de Databricks.
    parámetros de job `fecha_corte`, `modo`, `catalogo`, `esquema`, `ruta_landing`,
    `run_id={{job.run_id}}`, `umbral_cuarentena_pct=5`, programación `0 0 6 5 * ?` en `America/Bogota`
    y *max concurrent runs = 1*. Con la CLI de Databricks el mismo job se despliega con
-   `databricks bundle deploy -t dev`.
+   `databricks bundle deploy -t dev --var="alert_email=<correo>"`.
 4. **Ejecutar.** *Run now with different parameters* → `fecha_corte=2026-08-31`, `modo=incremental`.
    La duración queda registrada en `ctl_ejecuciones.duracion_seg`.
 5. **Gobierno.** Ejecutar [resources/governance.sql](resources/governance.sql) en el editor SQL,
-   reemplazando `<evaluador_1>` y `<evaluador_2>` por los correos ya invitados al workspace.
+   con el correo de un evaluador en el parámetro `correo`. Para cada persona adicional, repetir solo la
+   sección 5. Las personas ya deben estar invitadas al workspace.
 6. **Consultas.** Ejecutar [resources/queries/preguntas_negocio.sql](resources/queries/preguntas_negocio.sql):
    seis preguntas de negocio, trazabilidad de una póliza y de un registro en cuarentena, e historial Delta.
    El perfil de las fuentes está en `perfilamiento.sql` y el costo por ejecución en `costo_ejecucion.sql`.
@@ -92,6 +93,9 @@ pip install -r requirements.txt
 export JAVA_HOME=$(/usr/libexec/java_home -v 17)   # macOS; en Linux, la ruta del JDK 17
 python -m pytest -q
 ```
+
+En Windows, Spark local requiere `winutils`: se recomienda WSL con estos mismos comandos. El CI ejecuta las
+pruebas en Linux y es la referencia.
 
 ## 4. Parámetros
 
@@ -127,7 +131,12 @@ de fuentes externas se leen de Azure Key Vault mediante un *secret scope*.
   para el negocio.
 - Las 27 verificaciones de reconciliación pasan. Reejecutar el mismo corte produce los mismos números.
 
-Última ejecución exitosa en Databricks: *se completa con la fecha y hora de `vw_ultima_ejecucion_exitosa` al entregar.*
+**Última ejecución exitosa en Databricks:** 2026-12-21, 11:32 a. m. (hora Colombia), `run_id` 710584487621457,
+280,6 segundos.
+
+Esa ejecución es anterior a los últimos cambios del repositorio. La regla `FUERA_DE_VIGENCIA` para movimientos
+(2.305 eventos en `vw_discrepancias`) se validó en local con los mismos archivos y se verá en Databricks en la
+siguiente ejecución. Las demás cifras de esta sección no cambian.
 
 ## 6. Supuestos de negocio
 
@@ -140,12 +149,14 @@ Declarados porque el enunciado no los define; todos son parámetros o reglas fá
 | S3 | Costo incurrido = pagado + reserva, asignado al mes de ocurrencia. | `claims.py` |
 | S4 | Prima recaudada = solo transacciones `Aplicado` con fecha de pago ≤ corte. | `gold_poliza_360` |
 | S5 | "Próxima a vencer" = termina en los próximos 30 días. | `EXPIRING_DAYS` |
-| S6 | Una póliza cancelada devenga su vigencia completa: la fuente no trae fecha de cancelación. | exposición |
+| S6 | Una póliza cancelada devenga su vigencia completa: la fuente no trae fecha de cancelación y los eventos `CANCELACION` no son confiables ([perfilamiento](docs/perfilamiento.md), sección 5). | exposición |
 | S7 | Montos negativos van a cuarentena con causa "posible devolución, pendiente de confirmar con negocio". Se validó contra los pagos: solo 1 de 8 casos es consistente con un sobrepago. | `NEGATIVO_*` |
 | S8 | Fechas `dd/MM/yyyy`: se leen día/mes; ningún valor tiene mes > 12 en esa posición. | `parse_date` |
 | S9 | Un siniestro fuera de vigencia es válido pero se marca; se publican dos razones de siniestralidad. | `gold_siniestralidad_mensual` |
 | S10 | Una póliza sin cliente válido se publica con advertencia (la prima es real); los recaudos y siniestros de una póliza en cuarentena no entran a Gold y su monto se muestra en la reconciliación. | reglas de integridad |
 | S11 | Duplicado de negocio = mismo contenido con distinto identificador; se conserva el identificador menor. | `DUPLICADO_NEGOCIO` |
+| S12 | "Prima por mes" = mes de inicio de vigencia de la póliza. Lo recaudado y lo pendiente son el acumulado a la fecha de corte de esas pólizas, no lo pagado en ese mes. | `vw_prima_mensual` |
+| S13 | Un evento de póliza fuera de vigencia se marca, no se rechaza: crear o renovar fuera de las fechas puede ser normal. | `FUERA_DE_VIGENCIA` |
 
 ## 7. Decisiones técnicas principales
 
@@ -157,7 +168,7 @@ Declarados porque el enunciado no los define; todos son parámetros o reglas fá
 | Silver con `MERGE` por clave de negocio y versión | Estado actual por entidad; acepta tardíos y empates de marca temporal con desempate determinista. |
 | Gold reconstruido completo | Un dato tardío puede cambiar cualquier mes pasado; el volumen permite recalcular en segundos. |
 | Sin particionamiento | Menos de 10 mil filas por tabla: particionar crearía archivos pequeños. Con volumen real: *liquid clustering* por `fecha_corte` / `mes` y `OPTIMIZE` programado. |
-| Gate de calidad antes de Gold | Gold no se construye si Silver supera el umbral o no reconcilia con Bronze. La reconciliación Silver-Gold corre después de escribir: si falla, la ejecución queda `FALLIDA` y Gold se revierte con `RESTORE`. |
+| Gate de calidad antes de Gold | Gold no se construye si Silver supera el umbral o no reconcilia con Bronze. La reconciliación Silver-Gold corre después de escribir: si falla, la ejecución queda `FALLIDA`, Gold puede tener el corte sin validar y se revierte a mano con `RESTORE` ([operación](docs/operacion.md), sección 3). El control también corre después de escribir Silver, que puede quedar con un corte rechazado hasta reejecutarlo. |
 | Lógica en `src/`, notebooks delgados | Reutilización, pruebas locales y revisión de código. |
 | Sin `collect()` de datasets | Al driver solo llegan resultados pequeños: conteos, sumas y la lista de fechas de corte. |
 

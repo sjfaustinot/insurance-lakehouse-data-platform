@@ -110,6 +110,14 @@ def add_references(
     spark: SparkSession, df: DataFrame, dataset: str, config: PipelineConfig
 ) -> DataFrame:
     """Add the helper columns the integrity and consistency rules need."""
+
+    def valid_policies() -> DataFrame:
+        return spark.table(config.table("silver_polizas")).select(
+            F.col("poliza_id").alias("_poliza_valida"),
+            F.col("fecha_inicio_vigencia").alias("_vigencia_inicio"),
+            F.col("fecha_fin_vigencia").alias("_vigencia_fin"),
+        )
+
     if dataset == "clientes":
         same_document = Window.partitionBy("tipo_documento", "numero_documento")
         return df.withColumn(
@@ -130,21 +138,21 @@ def add_references(
         ):
             ids = known_ids(spark, source, config).withColumn("_ref_entidad", F.lit(name))
             entities = ids if entities is None else entities.unionByName(ids)
-        return _with_existence(
+        df = _with_existence(
             df,
             entities,
             (F.col("id_entidad") == F.col("_ref_id")) & (F.col("entidad") == F.col("_ref_entidad")),
         )
-    valid_policies = spark.table(config.table("silver_polizas")).select(
-        F.col("poliza_id").alias("_poliza_valida"),
-        F.col("fecha_inicio_vigencia").alias("_vigencia_inicio"),
-        F.col("fecha_fin_vigencia").alias("_vigencia_fin"),
-    )
+        return df.join(
+            valid_policies(),
+            (F.col("entidad") == "POLIZA") & (F.col("id_entidad") == F.col("_poliza_valida")),
+            "left",
+        )
     df = _with_existence(
         df, known_ids(spark, "polizas", config), F.col("poliza_id") == F.col("_ref_id")
     )
     return df.join(
-        valid_policies, F.col("poliza_id") == F.col("_poliza_valida"), "left"
+        valid_policies(), F.col("poliza_id") == F.col("_poliza_valida"), "left"
     ).withColumn("_ref_valida", F.col("_poliza_valida").isNotNull())
 
 

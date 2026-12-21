@@ -80,7 +80,7 @@ retención de archivos (30 días en Gold): para historia permanente se agregarí
 | Vista | Uso |
 |---|---|
 | `vw_prima_mensual` | prima emitida, recaudada y pendiente por mes de inicio de vigencia, producto y sucursal |
-| `vw_discrepancias` | pagos y siniestros fuera de vigencia, hijos de pólizas en cuarentena, siniestros y pagos sin póliza, recaudo mayor a la prima |
+| `vw_discrepancias` | pagos, siniestros y eventos de póliza fuera de vigencia, hijos de pólizas en cuarentena, siniestros y pagos sin póliza, recaudo mayor a la prima |
 | `vw_ultima_ejecucion_exitosa` | último corte publicado, cuándo y con qué volúmenes |
 | `vw_clientes_enmascarado` | clientes con datos personales enmascarados |
 | `vw_cuarentena` | cuarentena sin exponer el registro original de clientes |
@@ -113,7 +113,7 @@ regla queda en `_advertencias`; **INFORMATIVA** = solo se cuenta.
 | `SIN_CLIENTE` | Integridad | Advertencia | pólizas |
 | `SIN_POLIZA` | Integridad | Bloqueo | recaudos, siniestros |
 | `POLIZA_EN_CUARENTENA` | Integridad | Advertencia (excluido de Gold) | recaudos, siniestros |
-| `FUERA_DE_VIGENCIA` | Consistencia | Advertencia | recaudos, siniestros |
+| `FUERA_DE_VIGENCIA` | Consistencia | Advertencia | recaudos, siniestros, movimientos de póliza |
 | `SIN_DOCUMENTO`, `DOCUMENTO_COMPARTIDO` | Completitud, unicidad | Advertencia | clientes |
 | `SIN_ESTADO`, `AVISO_ANTES_DE_OCURRENCIA`, `AVISO_FUTURO` | Completitud, consistencia | Advertencia | siniestros |
 | `SIN_ENTIDAD` | Integridad | Bloqueo | movimientos |
@@ -123,7 +123,8 @@ regla queda en `_advertencias`; **INFORMATIVA** = solo se cuenta.
 pipeline, fecha y hora, `_run_id`, `_fecha_corte`, `_archivo_origen` y `_hash_fila`.
 
 **Umbral:** si el porcentaje en cuarentena de cualquier dataset supera `umbral_cuarentena_pct`
-(5 % por defecto), `validar_calidad` falla, Gold no se publica y la ejecución queda `FALLIDA`.
+(5 % por defecto), `validar_calidad` falla, Gold no se publica y la ejecución queda `FALLIDA`. Silver ya se escribió
+en ese punto: conserva el corte rechazado hasta que se reejecuta.
 El máximo observado con los datos de la prueba es 1,07 % (pólizas).
 
 ## 6. Reconciliación
@@ -147,7 +148,7 @@ recaudo 91.795.477,42, costo 770.417.393,06 y 25 siniestros.
 
 ## 7. Pruebas
 
-43 pruebas con `pytest` sobre Spark y Delta locales ([tests/](../tests)):
+46 pruebas con `pytest` sobre Spark y Delta locales ([tests/](../tests)):
 
 - **Unitarias:** fechas en varios formatos, deduplicación, prima devengada, configuración.
 - **Integración Bronze:** metadatos, reejecución idempotente, columna nueva, columna crítica faltante,

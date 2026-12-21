@@ -49,7 +49,7 @@ PROD, despliegue automático.
    detecta duplicados de negocio, conserva la versión más reciente por clave, valida integridad
    referencial y evalúa las reglas. Los registros con reglas de bloqueo van a `silver_cuarentena`
    con el registro original; los demás entran por `MERGE`, con sus advertencias en `_advertencias`.
-5. **validar_calidad.** Guarda los resultados en `gold_calidad_pipeline`, detiene el job si algún
+5. **validar_calidad.** Corre después de escribir Silver: protege Gold, no Silver. Detiene el job si algún
    dataset supera el umbral de cuarentena y reconcilia conteos y montos Bronze → Silver.
 6. **gold.** Construye `gold_poliza_360` y `gold_siniestralidad_mensual` y las vistas de consumo.
 7. **publicar.** Reconcilia Silver → Gold (conteos, unicidad, montos, prima devengada contra un
@@ -135,14 +135,14 @@ flowchart TB
 
 **Implementado** en [resources/governance.sql](../../resources/governance.sql):
 
-- **Registro en Unity Catalog:** todas las tablas, vistas, la función y el volumen en `workspace.default`.
+- **Registro en Unity Catalog:** todas las tablas, vistas, las funciones y el volumen en `workspace.default`.
 - **Documentación:** `COMMENT` en las 15 tablas y en las columnas clave.
 - **Clasificación:** tags de tabla (`dominio`, `capa`, `owner`, `certificado`, `contiene_pii`) y de
   columna (`clasificacion = pii` en documento, fecha de nacimiento, correo y teléfono;
   `confidencial` en referencia bancaria).
-- **Enmascaramiento:** función `fn_enmascarar` que muestra el valor real solo a miembros del grupo
-  `lectores_pii`; vistas `vw_clientes_enmascarado` y `vw_cuarentena` (oculta el registro original de
-  clientes).
+- **Enmascaramiento:** las funciones `fn_enmascarar` y `fn_enmascarar_correo` muestran el valor real solo
+  a miembros del grupo `lectores_pii`. Las usa la vista `vw_clientes_enmascarado`; `vw_cuarentena` oculta el
+  registro original de clientes. En un entorno corporativo se aplicarían como *column masks* sobre la tabla.
 - **Mínimo privilegio:** los evaluadores reciben `USE CATALOG`, `USE SCHEMA`, `READ VOLUME` y `SELECT`
   sobre Gold, las tablas Silver y Bronze que no son de clientes, y las vistas enmascaradas. No reciben
   `bronze_clientes`, `silver_clientes` ni `silver_cuarentena`. No reciben permisos de escritura.
@@ -263,6 +263,7 @@ Genie o un agente con herramientas SQL):
 | Hijos de pólizas en cuarentena | Se excluyen de Gold con advertencia | Gold no suma esos montos | Monto excluido reportado en la reconciliación |
 | Gold reconstruido completo | Simplicidad y consistencia ante tardíos | Costo lineal con el volumen | Recalcular solo meses afectados con volumen real |
 | Silver con estado actual (no SCD2) | Menos complejidad | No se consulta el estado pasado de una póliza desde Silver | Bronze conserva todas las versiones; SCD2 si negocio lo requiere |
+| Umbral revisado después de escribir Silver | Un solo control para los cinco datasets, junto a la reconciliación | Silver puede quedar con un corte rechazado | Consumo sobre Gold; reejecutar el corte lo corrige |
 | Umbral único de cuarentena (5 %) | Fácil de explicar y parametrizar | No distingue criticidad por dataset | Umbral por dataset en tabla de configuración |
 | Cancelación sin fecha | Se devenga la vigencia completa | Sobreestima prima devengada de canceladas | Pedir fecha de cancelación en el contrato de la fuente |
 | Free Edition | Un solo ambiente | No se demuestra aislamiento real | Parametrización y *targets* del bundle listos |
