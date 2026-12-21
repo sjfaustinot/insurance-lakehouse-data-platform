@@ -93,7 +93,12 @@ ALTER TABLE workspace.default.gold_siniestralidad_mensual SET TBLPROPERTIES (
   'delta.deletedFileRetentionDuration' = 'interval 30 days'
 );
 
--- 5. Least privilege for the reviewers: read-only, never the raw personal data -----------
+-- 5. Least privilege for the reviewers: read-only access -----------------------------------
+-- Accepted exceptions, valid only for this test:
+--   * READ VOLUME also exposes landing/.../clientes.csv unmasked. The reviewers supplied that file
+--     and must be able to check the volume.
+--   * The recaudos tables and vw_cuarentena show referencia_bancaria, tagged as confidential.
+-- In production the landing files go to a restricted volume and that column gets a column mask.
 -- Repeat this block for <evaluador_2>.
 GRANT USE CATALOG ON CATALOG workspace TO `<evaluador_1>`;
 GRANT USE SCHEMA ON SCHEMA workspace.default TO `<evaluador_1>`;
@@ -116,7 +121,7 @@ GRANT SELECT ON VIEW workspace.default.vw_cuarentena TO `<evaluador_1>`;
 GRANT SELECT ON VIEW workspace.default.vw_prima_mensual TO `<evaluador_1>`;
 GRANT SELECT ON VIEW workspace.default.vw_discrepancias TO `<evaluador_1>`;
 GRANT SELECT ON VIEW workspace.default.vw_ultima_ejecucion_exitosa TO `<evaluador_1>`;
--- Not granted on purpose: bronze_clientes, silver_clientes and silver_cuarentena (raw personal data).
+-- Not granted on purpose: bronze_clientes, silver_clientes and silver_cuarentena (customers' personal data).
 -- Workspace objects are shared from the UI: job (Can View), Git folder (Can Read), SQL warehouse (Can Use).
 
 -- 6. Verification --------------------------------------------------------------------------
