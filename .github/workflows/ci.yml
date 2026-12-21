@@ -22,5 +22,20 @@ jobs:
           java-version: "17"
       - name: Install dependencies
         run: pip install -r requirements.txt
+      - name: Cache Delta jars
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.ivy2/cache
+            ~/.ivy2/jars
+          key: delta-jars-${{ hashFiles('requirements.txt') }}
+      - name: Download Delta jars (retries if Maven is unavailable)
+        run: |
+          for attempt in 1 2 3; do
+            python -m pytest -q tests/test_environment.py && exit 0
+            echo "Attempt $attempt failed, retrying in 20 s"
+            sleep 20
+          done
+          exit 1
       - name: Unit and integration tests
         run: python -m pytest -q
