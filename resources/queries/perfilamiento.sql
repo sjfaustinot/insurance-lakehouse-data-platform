@@ -83,3 +83,15 @@ FROM (
 )
 GROUP BY columna
 ORDER BY columna;
+
+-- 6. Can CANCELACION events tell when a policy was cancelled? Compare them with the policy status
+SELECT p.estado AS estado_poliza,
+       get_json_object(m.payload, '$.estado_destino') AS estado_destino,
+       COUNT(DISTINCT m.evento_id) AS eventos,
+       COUNT(DISTINCT p.poliza_id) AS polizas
+FROM workspace.default.bronze_movimientos m
+LEFT JOIN workspace.default.bronze_polizas p
+  ON upper(trim(p.poliza_id)) = upper(trim(m.id_entidad)) AND p._fecha_corte = m._fecha_corte
+WHERE m._fecha_corte = DATE'2026-08-31' AND m.tipo_evento = 'CANCELACION'
+GROUP BY ALL
+ORDER BY eventos DESC;

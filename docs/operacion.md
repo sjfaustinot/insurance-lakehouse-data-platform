@@ -17,6 +17,8 @@ Definido como código en [resources/job.yml](../resources/job.yml) (Databricks A
 - **Programación:** `0 0 6 5 * ?`, zona `America/Bogota`: día 5 de cada mes a las 6:00 a. m.
 - **Concurrencia:** `max_concurrent_runs = 1`, para que dos ejecuciones nunca escriban el mismo corte.
 - **Timeout total:** 2 horas. **Health rule:** aviso si dura más de 60 minutos.
+- **Alertas:** correo al destinatario de `alert_email`. La variable no tiene valor por defecto para que el
+  despliegue falle si falta; en un job creado a mano se configura en *Job notifications*.
 - **Fecha de corte por defecto:** último día del mes anterior; se puede forzar con el parámetro.
 
 ## 2. Acuerdos operativos propuestos
@@ -40,8 +42,12 @@ Definido como código en [resources/job.yml](../resources/job.yml) (Databricks A
 
 Si la falla ocurre antes de `gold` (archivos, calidad o reconciliación Bronze-Silver), Gold sigue
 mostrando el último corte exitoso. Si falla `gold` o `publicar`, las tablas Gold pueden tener ya el corte
-nuevo sin validar: se revierten con `RESTORE` (sección 4) y los consumidores confirman el corte vigente
+nuevo sin validar: se revierten a mano con `RESTORE` (sección 4) y los consumidores confirman el corte vigente
 en `vw_ultima_ejecucion_exitosa`. La mejora propuesta es publicar de forma atómica.
+
+**Silver sí puede contener un corte rechazado:** `validar_calidad` corre después del `MERGE`, porque necesita
+los cinco datasets y la cuarentena para reconciliar. Se corrige reejecutando el corte con el archivo o la
+regla corregidos. Por eso el consumo se hace sobre Gold y las vistas, y Silver es para uso técnico.
 
 ## 4. Recuperación y reproceso
 

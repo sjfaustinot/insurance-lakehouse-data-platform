@@ -54,15 +54,26 @@ número mayor a 12 y ninguna tiene un segundo número mayor a 12. Por eso se lee
 | Movimientos con fecha posterior a su ingesta | 3 | Advertencia |
 | Recaudos fuera de la vigencia de la póliza | 2.426 (48,5 %) | Advertencia |
 | Siniestros fuera de la vigencia de la póliza | 1.984 (79,3 %) | Advertencia |
+| Eventos de póliza fuera de la vigencia | 2.306 (78,5 %) | Advertencia |
 
 Los porcentajes se calculan sobre las filas recibidas. Un registro puede incumplir más de una regla.
+En los eventos fuera de vigencia, el porcentaje es sobre los 2.939 eventos con `entidad = POLIZA`. Los de
+pólizas en cuarentena no se comparan, porque su vigencia no es confiable.
+
+El enunciado menciona actualizaciones con la misma marca temporal. En estos archivos no hay dos versiones
+distintas de una misma clave, así que el caso no se presenta. El desempate existe y está cubierto por una
+prueba (`test_deduplicate.py`).
 
 ## 5. Riesgos que deja el perfil
 
-1. **Vigencias:** casi la mitad de los recaudos y cuatro de cada cinco siniestros caen fuera de la vigencia.
+1. **Vigencias:** casi la mitad de los recaudos y cuatro de cada cinco siniestros y eventos de póliza caen
+   fuera de la vigencia. Una creación antes del inicio o una renovación al final pueden ser normales.
    Es demasiado para tratarlo como errores aislados. Hay que confirmar con negocio si faltan renovaciones,
    si las fechas están mal o si es un efecto de los datos de prueba.
 2. **Estado de la póliza:** el estado de la fuente no siempre coincide con las fechas. Por eso Gold publica el
    estado de la fuente y el calculado.
 3. **Cancelaciones:** hay 289 pólizas canceladas y ninguna columna dice cuándo se cancelaron.
+   Se evaluó usar los 718 eventos `CANCELACION`, pero no son confiables: solo 107 de las 289 pólizas
+   canceladas tienen uno, otras 454 pólizas lo tienen sin estar canceladas, y solo 156 eventos llevan a
+   `Cancelado` (los demás dicen `Vigente`, `Aplicado` o `Cerrado`). Por eso no se usan para cortar la vigencia.
 4. **Montos negativos:** no hay una marca que indique si son devoluciones o errores.
