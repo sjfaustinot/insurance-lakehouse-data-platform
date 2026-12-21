@@ -8,6 +8,7 @@ operativo, pruebas automatizadas y CI.
 | Documento | Contenido |
 |---|---|
 | [docs/architecture/arquitectura.md](docs/architecture/arquitectura.md) | Arquitectura objetivo en Azure, ambientes, seguridad, observabilidad, promoción, riesgos y trade-offs |
+| [docs/perfilamiento.md](docs/perfilamiento.md) | Perfil de las fuentes: volumen, formatos, anomalías, tratamiento y riesgos |
 | [docs/modelo_datos_y_calidad.md](docs/modelo_datos_y_calidad.md) | Granularidad, claves, métricas, reglas de negocio, catálogo de reglas de calidad y reconciliación |
 | [docs/operacion.md](docs/operacion.md) | Job, reintentos, SLA, alertas, atención de incidentes, reproceso y backfill |
 | [docs/presentacion_sustentacion.pdf](docs/presentacion_sustentacion.pdf) | Presentación ejecutiva de sustentación |
@@ -75,6 +76,7 @@ reutilizable y probable fuera de Databricks.
    reemplazando `<evaluador_1>` y `<evaluador_2>` por los correos ya invitados al workspace.
 6. **Consultas.** Ejecutar [resources/queries/preguntas_negocio.sql](resources/queries/preguntas_negocio.sql):
    seis preguntas de negocio, trazabilidad de una póliza y de un registro en cuarentena, e historial Delta.
+   El perfil de las fuentes está en `perfilamiento.sql` y el costo por ejecución en `costo_ejecucion.sql`.
 
 Prueba de manejo de error: ejecutar el job con `umbral_cuarentena_pct=1`. La tarea `validar_calidad`
 falla (pólizas tiene 1,07 % en cuarentena), Gold no se publica y `ctl_ejecuciones` registra `FALLIDA`
@@ -157,7 +159,7 @@ Declarados porque el enunciado no los define; todos son parámetros o reglas fá
 | Sin particionamiento | Menos de 10 mil filas por tabla: particionar crearía archivos pequeños. Con volumen real: *liquid clustering* por `fecha_corte` / `mes` y `OPTIMIZE` programado. |
 | Gate de calidad antes de Gold | Gold no se construye si Silver supera el umbral o no reconcilia con Bronze. La reconciliación Silver-Gold corre después de escribir: si falla, la ejecución queda `FALLIDA` y Gold se revierte con `RESTORE`. |
 | Lógica en `src/`, notebooks delgados | Reutilización, pruebas locales y revisión de código. |
-| Sin `collect()` de datasets | Solo se traen al driver agregados de una fila (conteos y sumas). |
+| Sin `collect()` de datasets | Al driver solo llegan resultados pequeños: conteos, sumas y la lista de fechas de corte. |
 
 ## 8. Limitaciones de Free Edition y equivalente corporativo
 

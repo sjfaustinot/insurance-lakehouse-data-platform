@@ -144,8 +144,13 @@ flowchart TB
   `lectores_pii`; vistas `vw_clientes_enmascarado` y `vw_cuarentena` (oculta el registro original de
   clientes).
 - **Mínimo privilegio:** los evaluadores reciben `USE CATALOG`, `USE SCHEMA`, `READ VOLUME` y `SELECT`
-  sobre Gold, Silver y Bronze sin datos personales, y sobre las vistas enmascaradas. No reciben
+  sobre Gold, las tablas Silver y Bronze que no son de clientes, y las vistas enmascaradas. No reciben
   `bronze_clientes`, `silver_clientes` ni `silver_cuarentena`. No reciben permisos de escritura.
+- **Excepciones aceptadas solo para la prueba:** `READ VOLUME` permite abrir `clientes.csv` sin máscara,
+  porque los evaluadores entregaron ese archivo y deben revisar el volumen. Además, las tablas de recaudos y
+  `vw_cuarentena` muestran `referencia_bancaria`, clasificada como confidencial. En un entorno corporativo,
+  los archivos de llegada irían a un volumen restringido, sin acceso para consumidores, y la columna
+  tendría una máscara de Unity Catalog.
 - **Sin secretos en el repositorio:** el código no usa credenciales; los correos de alerta y de
   evaluadores son *placeholders*.
 
@@ -189,9 +194,10 @@ porcentaje y estado, más evolución de esquema y reconciliación (esperado vs o
 
 **Frescura:** `vw_ultima_ejecucion_exitosa` dice qué corte está publicado y cuándo.
 
-**Costo:** `system.billing.usage` filtrado por el `job_id` da los DBU por ejecución (en Free Edition
-las tablas de sistema pueden no estar disponibles; en corporativo se cruza con `ctl_ejecuciones` por
-`run_id`).
+**Costo:** [resources/queries/costo_ejecucion.sql](../../resources/queries/costo_ejecucion.sql) cruza
+`system.billing.usage` con `ctl_ejecuciones` y calcula los DBU y el costo a precio de lista de cada
+ejecución. Requiere acceso a las tablas de facturación. Si la cuenta no lo tiene, la segunda consulta usa la
+duración y las filas por segundo como aproximación del consumo.
 
 **Alertas** (detalle y procedimiento en [operacion.md](../operacion.md)):
 
