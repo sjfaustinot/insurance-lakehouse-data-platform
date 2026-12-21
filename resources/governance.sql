@@ -1,6 +1,6 @@
 -- Unity Catalog governance for workspace.default.
 -- Run once in the SQL editor after the first successful job run. Re-running it is safe.
--- Replace <evaluador_1> and <evaluador_2> with the reviewers' e-mails before running section 5.
+-- Reviewers' access is granted afterwards with notebooks/90_permisos_evaluadores.ipynb.
 
 -- 1. Documentation: what each object is and who owns it ---------------------------------
 COMMENT ON TABLE workspace.default.bronze_clientes IS 'Bronze: copia fiel del CSV de clientes, como texto, con metadatos de ingesta. Contiene datos personales.';
@@ -107,34 +107,12 @@ ALTER TABLE workspace.default.gold_siniestralidad_mensual SET TBLPROPERTIES (
 --     and must be able to check the volume.
 --   * The recaudos tables and vw_cuarentena show referencia_bancaria, tagged as confidential.
 -- In production the landing files go to a restricted volume and that column gets a column mask.
--- Repeat this block for <evaluador_2>.
-GRANT USE CATALOG ON CATALOG workspace TO `<evaluador_1>`;
-GRANT USE SCHEMA ON SCHEMA workspace.default TO `<evaluador_1>`;
-GRANT READ VOLUME ON VOLUME workspace.default.volume1 TO `<evaluador_1>`;
-GRANT EXECUTE ON FUNCTION workspace.default.fn_enmascarar TO `<evaluador_1>`;
-GRANT EXECUTE ON FUNCTION workspace.default.fn_enmascarar_correo TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.bronze_polizas TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.bronze_recaudos TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.bronze_siniestros TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.bronze_movimientos TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.silver_polizas TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.silver_recaudos TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.silver_siniestros TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.silver_movimientos TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.gold_poliza_360 TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.gold_siniestralidad_mensual TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.gold_calidad_pipeline TO `<evaluador_1>`;
-GRANT SELECT ON TABLE workspace.default.ctl_ejecuciones TO `<evaluador_1>`;
-GRANT SELECT ON VIEW workspace.default.vw_clientes_enmascarado TO `<evaluador_1>`;
-GRANT SELECT ON VIEW workspace.default.vw_cuarentena TO `<evaluador_1>`;
-GRANT SELECT ON VIEW workspace.default.vw_prima_mensual TO `<evaluador_1>`;
-GRANT SELECT ON VIEW workspace.default.vw_discrepancias TO `<evaluador_1>`;
-GRANT SELECT ON VIEW workspace.default.vw_ultima_ejecucion_exitosa TO `<evaluador_1>`;
+-- The grants are applied by notebooks/90_permisos_evaluadores.ipynb, which asks for the e-mails.
 -- Not granted on purpose: bronze_clientes, silver_clientes and silver_cuarentena (customers' personal data).
 -- Workspace objects are shared from the UI: job (Can View), Git folder (Can Read), SQL warehouse (Can Use).
 
 -- 6. Verification --------------------------------------------------------------------------
-SHOW GRANTS `<evaluador_1>` ON SCHEMA workspace.default;
+SHOW GRANTS ON SCHEMA workspace.default;
 SELECT table_name, comment FROM workspace.information_schema.tables
 WHERE table_schema = 'default' ORDER BY table_name;
 SELECT table_name, column_name, tag_name, tag_value FROM workspace.information_schema.column_tags
