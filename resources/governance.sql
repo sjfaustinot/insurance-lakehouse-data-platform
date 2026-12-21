@@ -1,6 +1,7 @@
 -- Unity Catalog governance for workspace.default.
 -- Run once in the SQL editor after the first successful job run. Re-running it is safe.
--- Reviewers' access is granted afterwards with notebooks/90_permisos_evaluadores.ipynb.
+-- It asks for one parameter: correos, the reviewers' e-mails separated by commas (section 5).
+-- Invite them to the workspace first.
 
 -- 1. Documentation: what each object is and who owns it ---------------------------------
 COMMENT ON TABLE workspace.default.bronze_clientes IS 'Bronze: copia fiel del CSV de clientes, como texto, con metadatos de ingesta. Contiene datos personales.';
@@ -107,7 +108,54 @@ ALTER TABLE workspace.default.gold_siniestralidad_mensual SET TBLPROPERTIES (
 --     and must be able to check the volume.
 --   * The recaudos tables and vw_cuarentena show referencia_bancaria, tagged as confidential.
 -- In production the landing files go to a restricted volume and that column gets a column mask.
--- The grants are applied by notebooks/90_permisos_evaluadores.ipynb, which asks for the e-mails.
+-- Write the e-mails once in the correos parameter, separated by commas. Never commit them.
+-- GRANT does not take a parameter as the user, so each statement is built and run as text.
+DECLARE OR REPLACE VARIABLE evaluadores STRING;
+SET VAR evaluadores = (
+  SELECT CASE
+    WHEN texto RLIKE '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+( *, *[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+)*$' THEN texto
+    ELSE raise_error('Escriba los correos en el parametro correos, separados por comas')
+  END
+  FROM (SELECT trim(:correos) AS texto)
+);
+
+BEGIN
+  DECLARE sentencia STRING;
+
+  FOR permiso AS
+    SELECT concat('GRANT ', privilegio, ' TO `', trim(correo), '`') AS texto
+    FROM (SELECT explode(split(evaluadores, ',')) AS correo)
+    CROSS JOIN (
+      SELECT explode(array(
+        'USE CATALOG ON CATALOG workspace',
+        'USE SCHEMA ON SCHEMA workspace.default',
+        'READ VOLUME ON VOLUME workspace.default.volume1',
+        'EXECUTE ON FUNCTION workspace.default.fn_enmascarar',
+        'EXECUTE ON FUNCTION workspace.default.fn_enmascarar_correo',
+        'SELECT ON TABLE workspace.default.bronze_polizas',
+        'SELECT ON TABLE workspace.default.bronze_recaudos',
+        'SELECT ON TABLE workspace.default.bronze_siniestros',
+        'SELECT ON TABLE workspace.default.bronze_movimientos',
+        'SELECT ON TABLE workspace.default.silver_polizas',
+        'SELECT ON TABLE workspace.default.silver_recaudos',
+        'SELECT ON TABLE workspace.default.silver_siniestros',
+        'SELECT ON TABLE workspace.default.silver_movimientos',
+        'SELECT ON TABLE workspace.default.gold_poliza_360',
+        'SELECT ON TABLE workspace.default.gold_siniestralidad_mensual',
+        'SELECT ON TABLE workspace.default.gold_calidad_pipeline',
+        'SELECT ON TABLE workspace.default.ctl_ejecuciones',
+        'SELECT ON VIEW workspace.default.vw_clientes_enmascarado',
+        'SELECT ON VIEW workspace.default.vw_cuarentena',
+        'SELECT ON VIEW workspace.default.vw_prima_mensual',
+        'SELECT ON VIEW workspace.default.vw_discrepancias',
+        'SELECT ON VIEW workspace.default.vw_ultima_ejecucion_exitosa'
+      )) AS privilegio
+    )
+  DO
+    SET sentencia = permiso.texto;
+    EXECUTE IMMEDIATE sentencia;
+  END FOR;
+END;
 -- Not granted on purpose: bronze_clientes, silver_clientes and silver_cuarentena (customers' personal data).
 -- Workspace objects are shared from the UI: job (Can View), Git folder (Can Read), SQL warehouse (Can Use).
 

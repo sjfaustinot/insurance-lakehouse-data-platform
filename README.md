@@ -44,9 +44,9 @@ src/common/          configuración, logging, escritura Delta idempotente, tabla
 src/ingestion/       lectura de CSV a Bronze con metadatos y validación de contrato
 src/transformations/ estandarización, deduplicación, Silver (MERGE), prima devengada, siniestralidad, Gold
 src/quality/         data contracts, reglas con severidad, motor de cuarentena, reconciliación
-notebooks/           una tarea del job por notebook, más 90 (permisos, manual); llaman a src/
+notebooks/           una tarea del job por notebook; solo leen parámetros y llaman a src/
 resources/           job (Asset Bundle), SQL de gobierno, consultas de negocio y trazabilidad
-tests/               48 pruebas pytest (unitarias e integración sobre Spark + Delta local)
+tests/               46 pruebas pytest (unitarias e integración sobre Spark + Delta local)
 docs/                arquitectura, modelo de datos y calidad, operación
 .github/workflows/   CI: ejecuta las pruebas en cada push a feature/** y en PR hacia dll
 ```
@@ -72,9 +72,9 @@ reutilizable y probable fuera de Databricks.
    `databricks bundle deploy -t dev --var="alert_email=<correo>"`.
 4. **Ejecutar.** *Run now with different parameters* → `fecha_corte=2026-08-31`, `modo=incremental`.
    La duración queda registrada en `ctl_ejecuciones.duracion_seg`.
-5. **Gobierno.** Ejecutar [resources/governance.sql](resources/governance.sql) en el editor SQL.
-   Después, ejecutar [notebooks/90_permisos_evaluadores.ipynb](notebooks/90_permisos_evaluadores.ipynb) con los
-   correos en el parámetro `correos`, separados por comas. Las personas ya deben estar invitadas al workspace.
+5. **Gobierno.** Ejecutar [resources/governance.sql](resources/governance.sql) en el editor SQL,
+   con los correos de los evaluadores en el parámetro `correos`, separados por comas. Las personas ya deben
+   estar invitadas al workspace.
 6. **Consultas.** Ejecutar [resources/queries/preguntas_negocio.sql](resources/queries/preguntas_negocio.sql):
    seis preguntas de negocio, trazabilidad de una póliza y de un registro en cuarentena, e historial Delta.
    El perfil de las fuentes está en `perfilamiento.sql` y el costo por ejecución en `costo_ejecucion.sql`.

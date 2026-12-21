@@ -148,9 +148,9 @@ recaudo 91.795.477,42, costo 770.417.393,06 y 25 siniestros.
 
 ## 7. Pruebas
 
-48 pruebas con `pytest` sobre Spark y Delta locales ([tests/](../tests)):
+46 pruebas con `pytest` sobre Spark y Delta locales ([tests/](../tests)):
 
-- **Unitarias:** fechas en varios formatos, deduplicación, prima devengada, configuración, permisos.
+- **Unitarias:** fechas en varios formatos, deduplicación, prima devengada, configuración.
 - **Integración Bronze:** metadatos, reejecución idempotente, columna nueva, columna crítica faltante,
   archivo inexistente.
 - **Integración Silver:** causas de cuarentena, advertencias, duplicados, recarga corregida, siguiente

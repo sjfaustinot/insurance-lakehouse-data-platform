@@ -133,8 +133,7 @@ flowchart TB
 
 ## 8. Seguridad y gobierno
 
-**Implementado** en [resources/governance.sql](../../resources/governance.sql) y, para los permisos, en
-[notebooks/90_permisos_evaluadores.ipynb](../../notebooks/90_permisos_evaluadores.ipynb):
+**Implementado** en [resources/governance.sql](../../resources/governance.sql):
 
 - **Registro en Unity Catalog:** todas las tablas, vistas, las funciones y el volumen en `workspace.default`.
 - **Documentación:** `COMMENT` en las 15 tablas y en las columnas clave.
