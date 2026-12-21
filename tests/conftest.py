@@ -22,6 +22,8 @@ def spark(tmp_path_factory: pytest.TempPathFactory) -> Iterator[SparkSession]:
         .config("spark.sql.session.timeZone", "America/Bogota")
         .config("spark.sql.shuffle.partitions", "2")
         .config("spark.ui.enabled", "false")
+        .config("spark.driver.bindAddress", "127.0.0.1")  # independent of the network
+        .config("spark.driver.host", "localhost")
     )
     session = configure_spark_with_delta_pip(builder).getOrCreate()
     yield session
