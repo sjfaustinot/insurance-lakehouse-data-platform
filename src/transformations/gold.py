@@ -182,16 +182,21 @@ def create_views(spark: SparkSession, config: PipelineConfig) -> None:
         GROUP BY 1, 2, 3
         """
     )
-    children = (("recaudos", "recaudo_id", "fecha_pago", "valor"),
-                ("siniestros", "siniestro_id", "fecha_ocurrencia", "valor_pagado + valor_reserva"))
+    children = (
+        ("recaudos", "recaudo_id", "poliza_id", "fecha_pago", "valor"),
+        ("siniestros", "siniestro_id", "poliza_id", "fecha_ocurrencia",
+         "valor_pagado + valor_reserva"),
+        # only policy events carry these warnings, so id_entidad is the policy
+        ("movimientos", "evento_id", "id_entidad", "fecha_evento", "CAST(NULL AS DECIMAL(18,2))"),
+    )
     warnings = "\nUNION ALL\n".join(
         f"""
-        SELECT tipo, '{dataset}' AS dataset, {key} AS id_registro, poliza_id,
+        SELECT tipo, '{dataset}' AS dataset, {key} AS id_registro, {policy} AS poliza_id,
                {day} AS fecha, {amount} AS valor
         FROM (SELECT *, explode(_advertencias) AS tipo FROM {config.table("silver_" + dataset)})
         WHERE tipo IN ('FUERA_DE_VIGENCIA', 'POLIZA_EN_CUARENTENA')
         """
-        for dataset, key, day, amount in children
+        for dataset, key, policy, day, amount in children
     )
     spark.sql(
         f"""

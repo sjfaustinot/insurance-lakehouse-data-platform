@@ -141,6 +141,7 @@ _SPECIFIC: Dict[str, Tuple[Rule, ...]] = {
         Rule(
             "EVENTO_POSTERIOR_A_INGESTA", "CONSISTENCIA", ADVERTENCIA, "fecha_evento > fecha_ingesta"
         ),
+        _outside_coverage("fecha_evento"),  # only policy events: the others have no coverage
     ),
 }
 
