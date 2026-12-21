@@ -73,8 +73,8 @@ reutilizable y probable fuera de Databricks.
 4. **Ejecutar.** *Run now with different parameters* → `fecha_corte=2026-08-31`, `modo=incremental`.
    La duración queda registrada en `ctl_ejecuciones.duracion_seg`.
 5. **Gobierno.** Ejecutar [resources/governance.sql](resources/governance.sql) en el editor SQL,
-   con los correos de los evaluadores en el parámetro `correos`, separados por comas. Las personas ya deben
-   estar invitadas al workspace.
+   con el correo de un evaluador en el parámetro `correo`. Para cada persona adicional, repetir solo la
+   sección 5. Las personas ya deben estar invitadas al workspace.
 6. **Consultas.** Ejecutar [resources/queries/preguntas_negocio.sql](resources/queries/preguntas_negocio.sql):
    seis preguntas de negocio, trazabilidad de una póliza y de un registro en cuarentena, e historial Delta.
    El perfil de las fuentes está en `perfilamiento.sql` y el costo por ejecución en `costo_ejecucion.sql`.
