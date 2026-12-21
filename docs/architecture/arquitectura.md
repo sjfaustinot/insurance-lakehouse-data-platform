@@ -10,71 +10,9 @@ se completaría el resto.
 
 ## 1. Diagrama end-to-end
 
-```mermaid
-flowchart LR
-  subgraph SRC[Fuentes]
-    CORE[(Core de pólizas<br/>SQL Server / Oracle)]
-    PAY[Recaudo / bancos<br/>archivos SFTP]
-    CLM[Siniestros<br/>API REST]
-    EVT[Eventos de pólizas<br/>Event Hubs / Kafka]
-  end
+![Arquitectura objetivo en Azure](arquitectura.png)
 
-  subgraph ING[Ingesta]
-    ADF[Azure Data Factory<br/>copia y CDC]
-    AL[Auto Loader<br/>archivos nuevos]
-    SS[Structured Streaming<br/>eventos]
-  end
-
-  subgraph LAKE[ADLS Gen2 por ambiente]
-    LND[landing/<br/>fecha_corte=...]
-    subgraph UC[Unity Catalog: catálogo por ambiente]
-      B[Bronze<br/>copia fiel + metadatos]
-      S[Silver<br/>tipado, validado, deduplicado]
-      Q[Cuarentena]
-      G[Gold<br/>productos de datos]
-      C[ctl_ejecuciones<br/>gold_calidad_pipeline]
-    end
-  end
-
-  subgraph PROC[Procesamiento: Databricks Jobs]
-    J1[validar_ingesta] --> J2[bronze] --> J3[silver] --> J4[validar_calidad] --> J5[gold] --> J6[publicar]
-  end
-
-  subgraph CONS[Consumo]
-    SQLW[Databricks SQL<br/>warehouse]
-    PBI[Power BI]
-    ML[Modelos y<br/>asistente IA]
-    API[Consumo operativo]
-  end
-
-  subgraph OPS[Plataforma transversal]
-    GH[GitHub / Azure Repos<br/>PR + CI]
-    DAB[Asset Bundles<br/>DEV → QA → PROD]
-    KV[Azure Key Vault]
-    MON[Azure Monitor<br/>alertas]
-    ENTRA[Entra ID<br/>grupos]
-  end
-
-  CORE --> ADF --> LND
-  PAY --> LND
-  CLM --> ADF
-  LND --> AL --> B
-  EVT --> SS --> B
-  B --> S
-  S --> Q
-  S --> G
-  G --> SQLW --> PBI
-  G --> ML
-  G --> API
-  PROC -.escribe.-> UC
-  GH --> DAB --> PROC
-  KV -.secretos.-> ADF
-  KV -.secret scope.-> PROC
-  PROC -.métricas.-> C --> MON
-  ENTRA -.permisos.-> UC
-```
-
-Una versión exportable del diagrama se incluye en la presentación de sustentación.
+Relleno: implementado en la prueba. Línea punteada: diseñado para el entorno corporativo.
 
 **Implementado en la prueba:** landing en volumen de Unity Catalog, Bronze, Silver, cuarentena, Gold,
 job con dependencias, gate de calidad, reconciliación, tabla de control, gobierno (comentarios, tags,
@@ -171,7 +109,7 @@ con los *targets* comentados en `databricks.yml`.
 ## 7. Estrategia de promoción (CI/CD)
 
 ```mermaid
-flowchart LR
+flowchart TB
   F[feature/*] -->|push| CI1[CI: pytest + validación del bundle]
   CI1 --> PR[Pull Request hacia dll<br/>revisión de código obligatoria]
   PR -->|merge| CD1[CD: deploy QA + ejecución de prueba<br/>con datos de QA]
@@ -226,7 +164,7 @@ cada fila lleva `_run_id`, `_fecha_corte`, `_archivo_origen` y `_hash_fila`, y G
 `fecha_corte`. Así un registro de Gold se puede seguir hasta Silver, Bronze, el archivo y la ejecución
 (consulta en `preguntas_negocio.sql`).
 
-**Ownership:** cada tabla tiene tag `owner`; en corporativo el dueño de Unity Catalog es un grupo, no
+**Ownership:** los productos Gold tienen tag `owner`; en corporativo el dueño de Unity Catalog es un grupo, no
 una persona.
 
 **Retención y datos personales:**
@@ -304,7 +242,7 @@ Genie o un agente con herramientas SQL):
 - **Datos sensibles:** columnas `pii` enmascaradas por la función; el asistente no tiene acceso a
   tablas con PII.
 - **Frescura y trazabilidad:** cada respuesta cita `fecha_corte` y `run_id` de la tabla consultada.
-- **Solo datos certificados:** el asistente se restringe a objetos con tag `certificado = true` y
+- **Solo datos certificados:** el asistente se restringe a objetos con tag `certificado = si` y
   responde "sin datos certificados" si la última ejecución falló o el SLA no se cumplió.
 - **Auditoría y costos:** consultas registradas en `system.access.audit` y `system.query.history`;
   límites de uso por usuario y presupuesto del warehouse.

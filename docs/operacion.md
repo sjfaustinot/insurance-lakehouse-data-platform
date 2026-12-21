@@ -38,8 +38,10 @@ Definido como código en [resources/job.yml](../resources/job.yml) (Databricks A
 | Reconciliación con diferencias | `validar_calidad` o `publicar` falla | Ingeniero de guardia | El detalle de la verificación dice dónde se pierde el dato; corregir y reejecutar el corte |
 | SLA en riesgo | Health rule > 60 min o `cumple_sla = false` | Líder del producto de datos | Comunicar a consumidores con la hora estimada |
 
-Mientras un corte falla, Gold sigue mostrando el último corte exitoso: los consumidores nunca ven un
-corte a medias.
+Si la falla ocurre antes de `gold` (archivos, calidad o reconciliación Bronze-Silver), Gold sigue
+mostrando el último corte exitoso. Si falla `gold` o `publicar`, las tablas Gold pueden tener ya el corte
+nuevo sin validar: se revierten con `RESTORE` (sección 4) y los consumidores confirman el corte vigente
+en `vw_ultima_ejecucion_exitosa`. La mejora propuesta es publicar de forma atómica.
 
 ## 4. Recuperación y reproceso
 
@@ -50,8 +52,8 @@ corte a medias.
   reejecuta el corte.
 - **Repair run:** Databricks reejecuta solo la tarea fallida y las siguientes; es seguro porque cada
   tarea es idempotente.
-- **Backfill:** ejecutar en orden cronológico un corte por ejecución (`max_concurrent_runs = 1` lo
-  garantiza). Para reconstruir Silver desde toda la historia de Bronze sin recargar archivos:
+- **Backfill:** ejecutar en orden cronológico un corte por ejecución (`max_concurrent_runs = 1`
+  evita que dos cortes se escriban a la vez). Para reconstruir Silver desde toda la historia de Bronze sin recargar archivos:
   `modo=full` con la última fecha de corte.
 - **Rollback de datos:** `RESTORE TABLE <tabla> TO VERSION AS OF <n>`, ubicando la versión con
   `DESCRIBE HISTORY` y el `run_id` en `ctl_ejecuciones`.

@@ -72,7 +72,8 @@ Los hijos (recaudos, siniestros) se agregan **antes** del join para no multiplic
 
 **Vigencia:** intervalo `[inicio, fin)`. **Historización:** Gold refleja la fecha de corte de la
 ejecución; las ejecuciones anteriores se consultan con *time travel* de Delta (`VERSION AS OF`) y
-`ctl_ejecuciones` dice qué versión corresponde a cada corte.
+la columna `run_id` de Gold permite cruzarlas con `ctl_ejecuciones`. El *time travel* está limitado por la
+retención de archivos (30 días en Gold): para historia permanente se agregaría una tabla por corte.
 
 ### Vistas de consumo
 

@@ -10,6 +10,7 @@ operativo, pruebas automatizadas y CI.
 | [docs/architecture/arquitectura.md](docs/architecture/arquitectura.md) | Arquitectura objetivo en Azure, ambientes, seguridad, observabilidad, promoción, riesgos y trade-offs |
 | [docs/modelo_datos_y_calidad.md](docs/modelo_datos_y_calidad.md) | Granularidad, claves, métricas, reglas de negocio, catálogo de reglas de calidad y reconciliación |
 | [docs/operacion.md](docs/operacion.md) | Job, reintentos, SLA, alertas, atención de incidentes, reproceso y backfill |
+| [docs/presentacion_sustentacion.pdf](docs/presentacion_sustentacion.pdf) | Presentación ejecutiva de sustentación |
 
 ---
 
@@ -21,7 +22,7 @@ La solución:
 
 - conserva cada archivo tal como llegó (Bronze) y permite reprocesar cualquier fecha de corte;
 - tipa, valida y deduplica (Silver), separando errores (cuarentena) de excepciones válidas (advertencias);
-- publica tres productos de datos y cuatro vistas de consumo (Gold);
+- publica tres productos de datos y cinco vistas de consumo (Gold y gobierno);
 - detiene la publicación si la calidad no cumple el umbral o si las capas no cuadran;
 - registra cada ejecución con estado, duración, volúmenes, rechazos y cumplimiento del SLA.
 
@@ -154,7 +155,7 @@ Declarados porque el enunciado no los define; todos son parámetros o reglas fá
 | Silver con `MERGE` por clave de negocio y versión | Estado actual por entidad; acepta tardíos y empates de marca temporal con desempate determinista. |
 | Gold reconstruido completo | Un dato tardío puede cambiar cualquier mes pasado; el volumen permite recalcular en segundos. |
 | Sin particionamiento | Menos de 10 mil filas por tabla: particionar crearía archivos pequeños. Con volumen real: *liquid clustering* por `fecha_corte` / `mes` y `OPTIMIZE` programado. |
-| Gate de calidad antes de Gold | Gold nunca se publica con datos que no cumplen el umbral o no reconcilian. |
+| Gate de calidad antes de Gold | Gold no se construye si Silver supera el umbral o no reconcilia con Bronze. La reconciliación Silver-Gold corre después de escribir: si falla, la ejecución queda `FALLIDA` y Gold se revierte con `RESTORE`. |
 | Lógica en `src/`, notebooks delgados | Reutilización, pruebas locales y revisión de código. |
 | Sin `collect()` de datasets | Solo se traen al driver agregados de una fila (conteos y sumas). |
 
@@ -177,6 +178,8 @@ Declarados porque el enunciado no los define; todos son parámetros o reglas fá
   (`replaceWhere` por `mes`).
 - **Historia SCD2 de pólizas y clientes:** hoy Silver guarda el estado actual y Bronze la historia
   completa. Si negocio necesita "estado a una fecha pasada", agregar SCD2 en Silver.
+- **Publicación atómica de Gold:** escribir en tablas temporales, reconciliar y luego reemplazar, para que
+  un fallo en `publicar` no deje visible un Gold sin validar.
 - **Reglas de calidad en tabla de configuración** para que negocio ajuste umbrales sin despliegue.
 - **Ingesta incremental real** con Auto Loader y *checkpoint*, y CDC desde la base operacional
   (diseño en el documento de arquitectura).
