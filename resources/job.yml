@@ -1,0 +1,95 @@
+# Monthly pipeline: ingestion -> Bronze -> Silver -> quality gate -> Gold -> publish.
+# Same definition as the job created in the workspace UI for the test.
+resources:
+  jobs:
+    insurance_lakehouse_monthly:
+      name: insurance-lakehouse-monthly
+      description: >
+        Builds Bronze, Silver and Gold for policies, payments and claims, validates quality
+        and reconciliation, and records the run in ctl_ejecuciones.
+      max_concurrent_runs: 1  # two runs must never write the same cutoff at once
+      timeout_seconds: 7200
+      schedule:
+        quartz_cron_expression: "0 0 6 5 * ?"  # day 5 of every month at 6:00
+        timezone_id: America/Bogota
+        pause_status: UNPAUSED
+      email_notifications:
+        on_failure:
+          - ${var.alert_email}
+      health:
+        rules:
+          - metric: RUN_DURATION_SECONDS
+            op: GREATER_THAN
+            value: 3600  # warn long before the 8:00 availability SLA
+      parameters:
+        - name: fecha_corte
+          default: ""  # empty = last day of the previous month
+        - name: modo
+          default: incremental
+        - name: catalogo
+          default: ${var.catalogo}
+        - name: esquema
+          default: ${var.esquema}
+        - name: ruta_landing
+          default: ""
+        - name: run_id
+          default: "{{job.run_id}}"
+        - name: umbral_cuarentena_pct
+          default: "5"
+      tasks:
+        - task_key: validar_ingesta
+          notebook_task:
+            notebook_path: ../notebooks/00_validar_ingesta.ipynb
+          max_retries: 0  # a missing file will not appear by retrying
+          timeout_seconds: 900
+
+        - task_key: bronze
+          depends_on: [{task_key: validar_ingesta}]
+          notebook_task:
+            notebook_path: ../notebooks/01_bronze.ipynb
+          max_retries: 1  # safe: every write is idempotent
+          min_retry_interval_millis: 60000
+          timeout_seconds: 1800
+
+        - task_key: silver
+          depends_on: [{task_key: bronze}]
+          notebook_task:
+            notebook_path: ../notebooks/02_silver.ipynb
+          max_retries: 1
+          min_retry_interval_millis: 60000
+          timeout_seconds: 1800
+
+        - task_key: validar_calidad
+          depends_on: [{task_key: silver}]
+          notebook_task:
+            notebook_path: ../notebooks/03_validar_calidad.ipynb
+          max_retries: 0  # a broken threshold is a data problem, not a transient one
+          timeout_seconds: 900
+
+        - task_key: gold
+          depends_on: [{task_key: validar_calidad}]
+          notebook_task:
+            notebook_path: ../notebooks/04_gold.ipynb
+          max_retries: 1
+          min_retry_interval_millis: 60000
+          timeout_seconds: 1800
+
+        - task_key: publicar
+          depends_on: [{task_key: gold}]
+          notebook_task:
+            notebook_path: ../notebooks/05_publicar.ipynb
+          max_retries: 0
+          timeout_seconds: 900
+
+        - task_key: registrar_fallo
+          depends_on:
+            - {task_key: validar_ingesta}
+            - {task_key: bronze}
+            - {task_key: silver}
+            - {task_key: validar_calidad}
+            - {task_key: gold}
+            - {task_key: publicar}
+          run_if: AT_LEAST_ONE_FAILED
+          notebook_task:
+            notebook_path: ../notebooks/99_registrar_fallo.ipynb
+          timeout_seconds: 600
