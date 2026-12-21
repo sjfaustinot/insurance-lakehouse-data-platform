@@ -131,7 +131,12 @@ de fuentes externas se leen de Azure Key Vault mediante un *secret scope*.
   para el negocio.
 - Las 27 verificaciones de reconciliación pasan. Reejecutar el mismo corte produce los mismos números.
 
-Última ejecución exitosa en Databricks: *se completa con la fecha y hora de `vw_ultima_ejecucion_exitosa` al entregar.*
+**Última ejecución exitosa en Databricks:** 2026-12-21, 11:32 a. m. (hora Colombia), `run_id` 710584487621457,
+280,6 segundos.
+
+Esa ejecución es anterior a los últimos cambios del repositorio. La regla `FUERA_DE_VIGENCIA` para movimientos
+(2.305 eventos en `vw_discrepancias`) se validó en local con los mismos archivos y se verá en Databricks en la
+siguiente ejecución. Las demás cifras de esta sección no cambian.
 
 ## 6. Supuestos de negocio
 
