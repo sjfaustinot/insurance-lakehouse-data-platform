@@ -14,8 +14,8 @@ variables:
     description: Schema for every table and view
     default: default
   alert_email:
-    description: Who receives failure alerts
-    default: data-platform-alerts@example.com
+    # no default on purpose: the deploy fails instead of sending alerts to nobody
+    description: Who receives failure alerts. Pass it with --var="alert_email=<correo>"
 
 targets:
   dev:

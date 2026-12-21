@@ -181,9 +181,9 @@ def mark_failed_if_running(spark: SparkSession, config: PipelineConfig, reason: 
     """Used by the job failure task, e.g. after a timeout that skipped the except block."""
     ensure_control_table(spark, config)
     running = spark.sql(
-        f"SELECT 1 FROM {config.table('ctl_ejecuciones')} "
+        f"SELECT tarea_actual FROM {config.table('ctl_ejecuciones')} "
         f"WHERE run_id = '{config.run_id}' AND estado = 'EN_CURSO'"
-    ).count()
+    ).first()
     if running:
         end = _now()
         upsert_run(
@@ -191,6 +191,7 @@ def mark_failed_if_running(spark: SparkSession, config: PipelineConfig, reason: 
             config,
             {
                 "estado": "FALLIDA",
+                "tarea_fallida": running["tarea_actual"],
                 "error": reason,
                 "ts_fin": end,
                 "duracion_seg": _elapsed_seconds(spark, config, end),

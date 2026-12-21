@@ -20,7 +20,13 @@ def test_paths_and_tables_come_from_parameters() -> None:
 
 
 @pytest.mark.parametrize(
-    "params", [{"fecha_corte": "31/08/2026"}, {"modo": "otro"}, {"esquema": "x; DROP TABLE y"}]
+    "params",
+    [
+        {"fecha_corte": "31/08/2026"},
+        {"modo": "otro"},
+        {"esquema": "x; DROP TABLE y"},
+        {"run_id": "1' OR '1'='1"},
+    ],
 )
 def test_invalid_parameters_are_rejected(params: dict) -> None:
     with pytest.raises(ValueError):

@@ -8,7 +8,8 @@ from zoneinfo import ZoneInfo
 
 BOGOTA = ZoneInfo("America/Bogota")
 VALID_MODES = ("incremental", "full")
-_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_RUN_ID = re.compile(r"[A-Za-z0-9_-]{1,100}")  # it is written inside SQL filters
 
 
 def previous_month_end(today: date) -> date:
@@ -44,8 +45,11 @@ class PipelineConfig:
         if modo not in VALID_MODES:
             raise ValueError(f"Invalid modo '{modo}'. Expected one of {VALID_MODES}")
         for name in (catalogo, esquema):
-            if not _IDENTIFIER.match(name):
+            if not _IDENTIFIER.fullmatch(name):
                 raise ValueError(f"Invalid catalog or schema name: '{name}'")
+        run_id = run_id or f"manual-{uuid.uuid4().hex[:12]}"
+        if not _RUN_ID.fullmatch(run_id):
+            raise ValueError(f"Invalid run_id '{run_id}'. Use letters, numbers, '-' and '_'")
         try:
             threshold = float(umbral_cuarentena_pct)
         except ValueError as exc:
@@ -65,7 +69,7 @@ class PipelineConfig:
             catalogo=catalogo,
             esquema=esquema,
             ruta_landing=(ruta_landing or f"/Volumes/{catalogo}/{esquema}/volume1/landing").rstrip("/"),
-            run_id=run_id or f"manual-{uuid.uuid4().hex[:12]}",
+            run_id=run_id,
             umbral_cuarentena_pct=threshold,
         )
 

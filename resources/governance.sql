@@ -49,6 +49,14 @@ RETURN CASE
   ELSE concat(repeat('*', greatest(length(valor) - visibles, 0)), right(valor, visibles))
 END;
 
+CREATE OR REPLACE FUNCTION workspace.default.fn_enmascarar_correo(valor STRING)
+RETURNS STRING
+COMMENT 'Oculta el usuario del correo y deja el dominio, salvo para el grupo lectores_pii'
+RETURN CASE
+  WHEN is_account_group_member('lectores_pii') THEN valor
+  ELSE regexp_replace(valor, '^[^@]+', '****')
+END;
+
 CREATE OR REPLACE VIEW workspace.default.vw_clientes_enmascarado
 COMMENT 'Clientes para consumo analítico: datos personales enmascarados'
 AS SELECT
@@ -56,7 +64,7 @@ AS SELECT
   tipo_documento,
   workspace.default.fn_enmascarar(numero_documento, 3) AS numero_documento,
   year(fecha_nacimiento) AS anio_nacimiento,
-  workspace.default.fn_enmascarar(correo, 12) AS correo,
+  workspace.default.fn_enmascarar_correo(correo) AS correo,
   workspace.default.fn_enmascarar(telefono, 4) AS telefono,
   ciudad,
   segmento,
@@ -104,6 +112,7 @@ GRANT USE CATALOG ON CATALOG workspace TO `<evaluador_1>`;
 GRANT USE SCHEMA ON SCHEMA workspace.default TO `<evaluador_1>`;
 GRANT READ VOLUME ON VOLUME workspace.default.volume1 TO `<evaluador_1>`;
 GRANT EXECUTE ON FUNCTION workspace.default.fn_enmascarar TO `<evaluador_1>`;
+GRANT EXECUTE ON FUNCTION workspace.default.fn_enmascarar_correo TO `<evaluador_1>`;
 GRANT SELECT ON TABLE workspace.default.bronze_polizas TO `<evaluador_1>`;
 GRANT SELECT ON TABLE workspace.default.bronze_recaudos TO `<evaluador_1>`;
 GRANT SELECT ON TABLE workspace.default.bronze_siniestros TO `<evaluador_1>`;
